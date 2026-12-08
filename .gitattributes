@@ -1,71 +1,17 @@
-###############################################################################
-# Set default behavior to automatically normalize line endings.
-###############################################################################
+# Witcher 3 String Editor — Rust workspace
+# The C# / Visual Studio rules were removed with the C# codebase (ADR-014).
+
+# Normalize line endings: LF everywhere git touches
 * text=auto
 
-###############################################################################
-# Set default behavior for command prompt diff.
-#
-# This is need for earlier builds of msysgit that does not have it on by
-# default for csharp files.
-# Note: This is only used by command line
-###############################################################################
-#*.cs     diff=csharp
+# Images are binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
 
-###############################################################################
-# Set the merge driver for project and solution files
-#
-# Merging from the command prompt will add diff markers to the files if there
-# are conflicts (Merging from VS is not affected by the settings below, in VS
-# the diff markers are never inserted). Diff markers may cause the following 
-# file extensions to fail to load in VS. An alternative would be to treat
-# these files as binary and thus will always conflict and require user
-# intervention with every merge. To do so, just uncomment the entries below
-###############################################################################
-#*.sln       merge=binary
-#*.csproj    merge=binary
-#*.vbproj    merge=binary
-#*.vcxproj   merge=binary
-#*.vcproj    merge=binary
-#*.dbproj    merge=binary
-#*.fsproj    merge=binary
-#*.lsproj    merge=binary
-#*.wixproj   merge=binary
-#*.modelproj merge=binary
-#*.sqlproj   merge=binary
-#*.wwaproj   merge=binary
-
-###############################################################################
-# behavior for image files
-#
-# image files are treated as binary by default.
-###############################################################################
-#*.jpg   binary
-#*.png   binary
-#*.gif   binary
-
-###############################################################################
-# diff behavior for common document formats
-# 
-# Convert binary document formats to text before diffing them. This feature
-# is only available from the command line. Turn it on by uncommenting the 
-# entries below.
-###############################################################################
-#*.doc   diff=astextplain
-#*.DOC   diff=astextplain
-#*.docx  diff=astextplain
-#*.DOCX  diff=astextplain
-#*.dot   diff=astextplain
-#*.DOT   diff=astextplain
-#*.pdf   diff=astextplain
-#*.PDF   diff=astextplain
-#*.rtf   diff=astextplain
-#*.RTF   diff=astextplain
-
-###############################################################################
-# GitHub Linguist language overrides
-###############################################################################
-# Prioritize and detect Rust as the primary language of the repository
+# GitHub Linguist: this is a Rust repository
 *.rs linguist-detectable=true
 *.rs linguist-language=Rust
 rust/** linguist-detectable=true
@@ -73,17 +19,7 @@ rust/** linguist-language=Rust
 rust/** linguist-vendored=false
 rust/** linguist-generated=false
 
-# Completely exclude all legacy C# files from repository language statistics
-*.cs linguist-detectable=false
-*.cs linguist-vendored=true
-*.xaml linguist-detectable=false
-*.xaml linguist-vendored=true
-Witcher3StringEditor/** linguist-vendored=true
-Witcher3StringEditor.*/** linguist-vendored=true
-NexusIntegration/** linguist-vendored=true
-
-# Exclude test fixtures, characterization test cases, and tools from stats
+# Characterization fixtures and recorded cases are data, not source:
+# keep them out of the language statistics
 rust/app-cases/** linguist-vendored=true
 rust/fixtures/** linguist-vendored=true
-tools/** linguist-vendored=true
-
