@@ -76,9 +76,11 @@ impl TranslationClient {
             .unwrap_or_default();
         Self {
             http,
-            strata_endpoint: std::env::var("STRATA_URL").unwrap_or_else(|_| STRATA_DEFAULT_ENDPOINT.into()),
+            strata_endpoint: std::env::var("STRATA_URL")
+                .map(|v| normalize_endpoint(&v))
+                .unwrap_or_else(|_| STRATA_DEFAULT_ENDPOINT.into()),
             strata_model: std::env::var("STRATA_MODEL").unwrap_or_else(|_| STRATA_DEFAULT_MODEL.into()),
-            openai_endpoint: std::env::var("OPENAI_API_URL").unwrap_or_default(),
+            openai_endpoint: std::env::var("OPENAI_API_URL").map(|v| normalize_endpoint(&v)).unwrap_or_default(),
             openai_model: std::env::var("OPENAI_MODEL").unwrap_or_default(),
             openai_api_key: std::env::var("OPENAI_API_KEY").unwrap_or_default(),
         }
@@ -87,7 +89,7 @@ impl TranslationClient {
     /// Overrides the Strata endpoint and model (from the app's local prefs)
     pub fn with_strata(mut self, endpoint: &str, model: &str) -> Self {
         if !endpoint.trim().is_empty() {
-            self.strata_endpoint = endpoint.trim().trim_end_matches('/').to_string();
+            self.strata_endpoint = normalize_endpoint(endpoint);
         }
         if !model.trim().is_empty() {
             self.strata_model = model.trim().to_string();
@@ -99,7 +101,7 @@ impl TranslationClient {
     /// (from the app's local prefs; key stored locally, sent as a bearer token)
     pub fn with_openai(mut self, endpoint: &str, model: &str, api_key: &str) -> Self {
         if !endpoint.trim().is_empty() {
-            self.openai_endpoint = endpoint.trim().trim_end_matches('/').to_string();
+            self.openai_endpoint = normalize_endpoint(endpoint);
         }
         if !model.trim().is_empty() {
             self.openai_model = model.trim().to_string();
@@ -154,6 +156,48 @@ impl TranslationClient {
             )),
             _ => Err(format!("Unknown translation provider: {translator_name}")),
         }
+    }
+
+    /// Probes an OpenAI-compatible endpoint: `GET {base}/models` with the
+    /// optional bearer key, then reports the served models and whether the
+    /// configured model id is among them. Used by the Settings dialog's
+    /// "Test Connection" button.
+    pub async fn test_connection(
+        &self,
+        endpoint: &str,
+        model: &str,
+        api_key: &str,
+    ) -> Result<String, String> {
+        let base = normalize_endpoint(endpoint);
+        if base.is_empty() {
+            return Err(String::from("No endpoint configured"));
+        }
+        let url = format!("{base}/models");
+        let mut request = self.http.get(&url).timeout(Duration::from_secs(10));
+        if !api_key.trim().is_empty() {
+            request = request.bearer_auth(api_key.trim());
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|e| format!("Connection to {base} failed: {e}"))?;
+        if !response.status().is_success() {
+            return Err(format!("Connection to {base} failed: HTTP {}", response.status()));
+        }
+        let json: Value = response
+            .json()
+            .await
+            .map_err(|e| format!("Connected to {base}, but the reply was not OpenAI-shaped: {e}"))?;
+        let models: Vec<String> = json
+            .get("data")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(summarize_models(&base, &models, model))
     }
 
     pub async fn translate(
@@ -261,6 +305,50 @@ impl TranslationClient {
         };
         parse_openai_batch_response(&json, texts.len(), target.label)
     }
+}
+
+/// Appends `/v1` to a bare `scheme://host[:port]` URL so users can paste
+/// `http://127.0.0.1:8087` and still reach the OpenAI-compatible API; an
+/// explicit path is kept as typed (custom proxies stay untouched)
+pub fn normalize_endpoint(url: &str) -> String {
+    let trimmed = url.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let after_scheme = trimmed
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(trimmed);
+    match after_scheme.find('/') {
+        // No path at all, or just the root slash: add the API root
+        None => format!("{trimmed}/v1"),
+        Some(0) => format!("{trimmed}/v1"),
+        Some(_) => trimmed.to_string(),
+    }
+}
+
+/// Human-readable summary for the Test Connection button
+fn summarize_models(base: &str, models: &[String], configured: &str) -> String {
+    if models.is_empty() {
+        return format!("Connected to {base} (the endpoint reported no model list)");
+    }
+    let shown = models.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+    let more = if models.len() > 5 {
+        format!(" … (+{} more)", models.len() - 5)
+    } else {
+        String::new()
+    };
+    let check = if configured.trim().is_empty() {
+        String::new()
+    } else if models.iter().any(|m| m == configured.trim()) {
+        format!(" Configured model '{configured}' is served.")
+    } else {
+        format!(" ⚠ configured model '{configured}' is NOT in the endpoint's list.")
+    };
+    format!(
+        "Connected to {base} — {} model(s): {shown}{more}.{check}",
+        models.len()
+    )
 }
 
 /// Builds the chat-completions payload for one translation request
@@ -440,6 +528,38 @@ mod tests {
     #[test]
     fn openai_compatible_is_a_registered_provider() {
         assert_eq!(TRANSLATOR_NAMES, &["Strata", "OpenAI-Compatible"]);
+    }
+
+    #[test]
+    fn test_normalize_endpoint() {
+        // Bare host: /v1 is appended automatically
+        assert_eq!(normalize_endpoint("http://127.0.0.1:8087"), "http://127.0.0.1:8087/v1");
+        assert_eq!(normalize_endpoint(" http://my.host:11434/ "), "http://my.host:11434/v1");
+        // Explicit /v1 stays as typed (trailing slashes trimmed)
+        assert_eq!(normalize_endpoint("http://x/v1/"), "http://x/v1");
+        // Custom proxy paths are kept
+        assert_eq!(normalize_endpoint("http://x/api/openai"), "http://x/api/openai");
+        assert_eq!(normalize_endpoint(""), "");
+        // with_openai normalizes what it stores
+        let client = TranslationClient::new().with_openai("http://10.0.0.5:9999", "m", "");
+        assert_eq!(client.openai_endpoint(), "http://10.0.0.5:9999/v1");
+    }
+
+    #[test]
+    fn test_summarize_models() {
+        let models = vec!["qwen4-35b-a3b".to_string(), "other".to_string()];
+        let ok = summarize_models("http://x/v1", &models, "qwen4-35b-a3b");
+        assert!(ok.contains("Connected to http://x/v1") && ok.contains("2 model(s)") && ok.contains("is served"));
+        let missing = summarize_models("http://x/v1", &models, "nope");
+        assert!(missing.contains("NOT in the endpoint's list"));
+        let no_check = summarize_models("http://x/v1", &models, "");
+        assert!(!no_check.contains("configured model"));
+        let none = summarize_models("http://x/v1", &[], "m");
+        assert!(none.contains("reported no model list"));
+        // Long lists are capped at five shown ids
+        let many: Vec<String> = (0..8).map(|i| format!("m{i}")).collect();
+        let capped = summarize_models("http://x/v1", &many, "");
+        assert!(capped.contains("+3 more"));
     }
 
     #[test]

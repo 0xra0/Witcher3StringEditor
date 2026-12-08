@@ -231,6 +231,94 @@ fn save_items(
 }
 
 // ---------------------------------------------------------------------------
+// Engine Test Connection state (Settings dialog)
+// ---------------------------------------------------------------------------
+
+/// Runs one `test_connection` probe in the background while the Settings
+/// dialog stays responsive (same channel pattern as the translate dialog)
+#[derive(Default)]
+pub struct EngineTestState {
+    pub running: bool,
+    pub result: Option<Result<String, String>>,
+    rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+}
+
+impl EngineTestState {
+    fn start(
+        &mut self,
+        ctx: &egui::Context,
+        endpoint: String,
+        model: String,
+        api_key: String,
+    ) {
+        let (send, rx) = std::sync::mpsc::channel();
+        self.running = true;
+        self.result = None;
+        let ctx = ctx.clone();
+        // Test exactly what the user has typed, /v1 auto-append included
+        let client = TranslationClient::new().with_openai(&endpoint, &model, &api_key);
+        tokio::spawn(async move {
+            let result = client.test_connection(&endpoint, &model, &api_key).await;
+            let _ = send.send(result);
+            ctx.request_repaint();
+        });
+        self.rx = Some(rx);
+    }
+
+    fn poll(&mut self) {
+        if !self.running {
+            return;
+        }
+        match self.rx.as_ref().map_or(
+            Err(std::sync::mpsc::TryRecvError::Disconnected),
+            std::sync::mpsc::Receiver::try_recv,
+        ) {
+            Ok(result) => {
+                self.result = Some(result);
+                self.running = false;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(_) => self.running = false,
+        }
+    }
+}
+
+/// Renders the Test Connection button plus its status for one engine section
+fn engine_test_controls(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    state: &mut EngineTestState,
+    endpoint: String,
+    model: String,
+    api_key: String,
+) {
+    state.poll();
+    ui.horizontal(|ui| {
+        let configured = !endpoint.trim().is_empty();
+        ui.add_enabled_ui(!state.running && configured, |ui| {
+            if ui.button("🔌 Test Connection").clicked() {
+                state.start(ctx, endpoint, model, api_key);
+            }
+        });
+        if state.running {
+            ui.label("Testing…");
+        } else if !configured {
+            ui.weak("no endpoint set");
+        }
+    });
+    if let Some(result) = &state.result {
+        match result {
+            Ok(msg) => {
+                ui.colored_label(Color32::from_rgb(120, 200, 120), msg);
+            }
+            Err(msg) => {
+                ui.colored_label(Color32::from_rgb(230, 120, 120), msg);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Settings Dialog
 // ---------------------------------------------------------------------------
 
@@ -240,6 +328,7 @@ pub fn show_settings_dialog(
     dark_mode: &mut bool,
     open: &mut bool,
     local_prefs: &mut LocalPrefs,
+    engine_test: &mut EngineTestState,
 ) {
     let mut is_open = *open;
     let mut close = false;
@@ -364,8 +453,18 @@ pub fn show_settings_dialog(
                             .desired_width(240.0),
                     );
                 });
+                engine_test_controls(
+                    ui,
+                    ctx,
+                    engine_test,
+                    local_prefs.strata_endpoint.clone(),
+                    local_prefs.strata_model.clone(),
+                    String::new(),
+                );
             } else {
-                ui.label(RichText::new("Any OpenAI API compatible server (llama.cpp, Ollama, vLLM, ...)").weak());
+                ui.label(
+                    RichText::new("Any OpenAI API compatible server (llama.cpp, Ollama, vLLM, ...); /v1 is appended automatically for bare host:port URLs").weak(),
+                );
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("API Endpoint:").strong());
                     ui.add(
@@ -391,6 +490,14 @@ pub fn show_settings_dialog(
                             .desired_width(240.0),
                     );
                 });
+                engine_test_controls(
+                    ui,
+                    ctx,
+                    engine_test,
+                    local_prefs.openai_endpoint.clone(),
+                    local_prefs.openai_model.clone(),
+                    local_prefs.openai_api_key.clone(),
+                );
             }
 
             ui.add_space(6.0);

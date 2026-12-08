@@ -48,6 +48,7 @@ pub struct Witcher3StringEditorApp {
     pub show_save: bool,
     pub save_state: SaveDialogState,
     pub show_settings: bool,
+    pub engine_test: EngineTestState,
     pub show_backup: bool,
     pub backup_state: BackupDialogState,
     pub show_recent: bool,
@@ -124,6 +125,7 @@ impl Witcher3StringEditorApp {
             show_save: false,
             save_state,
             show_settings: false,
+            engine_test: EngineTestState::default(),
             show_backup: false,
             backup_state: BackupDialogState::default(),
             show_recent: false,
@@ -594,6 +596,7 @@ impl eframe::App for Witcher3StringEditorApp {
                 &mut self.dark_mode,
                 &mut self.show_settings,
                 &mut self.local_prefs,
+                &mut self.engine_test,
             );
             self.translation_client = self
                 .translation_client

@@ -189,3 +189,23 @@ mod strata_probe {
         }
     }
 }
+
+#[tokio::test]
+#[ignore = "needs an OpenAI-compatible server"]
+async fn test_connection_reports_models_and_detects_v1() {
+    let client = TranslationClient::default();
+    let endpoint = std::env::var("W3SE_TEST_OPENAI_URL")
+        .unwrap_or_else(|_| translate_rs::STRATA_DEFAULT_ENDPOINT.to_string());
+    // Bare host:port (no /v1) must still connect — auto-append path
+    let bare = endpoint.trim_end_matches("/v1").to_string();
+    let report = client
+        .test_connection(&bare, "mock-model", "")
+        .await
+        .expect("test_connection against bare host");
+    println!("{report}");
+    assert!(report.contains("Connected to"), "{report}");
+    // A configured model that is not served must be flagged
+    let flagged = client.test_connection(&bare, "definitely-not-served", "").await.unwrap();
+    println!("{flagged}");
+    assert!(flagged.contains("NOT in the endpoint's list"), "{flagged}");
+}

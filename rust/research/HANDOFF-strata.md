@@ -40,3 +40,11 @@ Repo state (2026-12-08): C# codebase removed (ADR-014, tag pre-csharp-removal), 
 tracking; .gitignore/.gitattributes trimmed; Cargo.lock tracked; CI workflow (rust-ci.yml)
 green; manual release workflow (rust-release.yml) added — version from rust/app/Cargo.toml,
 skips if the tag exists (guard-path verified green; create-path untested until next bump).
+
+ADR-015 (2026-12-08): proprietary engines (Google/Microsoft/Yandex) removed; providers are
+now ["Strata", "OpenAI-Compatible"] sharing one OpenAI-compatible path with optional Bearer
+key. Generic provider configured in Settings (endpoint/model/password key field) or
+OPENAI_API_URL/OPENAI_MODEL/OPENAI_API_KEY env; legacy settings names map to Strata on load.
+Verified: 9+5 unit tests green, clippy clean; generic provider live-tested (single + batch)
+against a mock OpenAI server (Strata server was down at the time; re-run strata_live with
+W3SE_TEST_OPENAI_URL when it is up). Committed 09fb66f8.
