@@ -34,18 +34,23 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing v$VERSION"
 
-      - name: Skip if release already exists
+      - name: Check if release already exists
+        id: guard
         run: |
           if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Release v${{ steps.version.outputs.version }} already exists."
             echo "Bump the version in rust/app/Cargo.toml, commit, and dispatch again."
-            exit 0
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build release binary
+        if: steps.guard.outputs.exists == 'false'
         run: cargo build --release --locked -p witcher3-string-editor
 
       - name: Package tar.gz (binary + README + LICENSE)
+        if: steps.guard.outputs.exists == 'false'
         run: |
           mkdir pkg
           cp target/release/witcher3-string-editor pkg/
@@ -55,6 +60,7 @@ jobs:
           sha256sum "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz"
 
       - name: Publish GitHub release
+        if: steps.guard.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
