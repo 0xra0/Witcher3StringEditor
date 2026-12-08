@@ -1,0 +1,81 @@
+name: Rust Release
+
+# Manual release: builds the app binary, packages the release tar.gz and
+# publishes/updates the GitHub release. The version comes from
+# rust/app/Cargo.toml (the single source of truth since ADR-014).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2
+
+      - name: Read version from rust/app/Cargo.toml
+        id: version
+        run: |
+          VERSION=$(grep -m1 '^version' rust/app/Cargo.toml | sed 's/[^0-9.]*\([0-9.]*\).*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$VERSION"
+
+      - name: Skip if release already exists
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "::notice::Release v${{ steps.version.outputs.version }} already exists."
+            echo "Bump the version in rust/app/Cargo.toml, commit, and dispatch again."
+            exit 0
+          fi
+
+      - name: Build release binary
+        run: cargo build --release --locked -p witcher3-string-editor
+
+      - name: Package tar.gz (binary + README + LICENSE)
+        run: |
+          mkdir pkg
+          cp target/release/witcher3-string-editor pkg/
+          cp README.md LICENSE pkg/
+          tar czf "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz" -C pkg \
+            witcher3-string-editor README.md LICENSE
+          sha256sum "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          ASSET="witcher3-string-editor-v${VERSION}-linux-x86_64.tar.gz"
+          SHA=$(sha256sum "$ASSET" | cut -d' ' -f1)
+          cat > notes.md << EOF
+          ### Witcher 3 String Editor v${VERSION} (Linux x86_64)
+
+          Pure Rust build (\`egui\`/\`eframe\`, no .NET required). Extract and run:
+
+          \`\`\`bash
+          tar -xzf ${ASSET}
+          ./witcher3-string-editor
+          \`\`\`
+
+          **SHA-256** (\`${ASSET}\`):
+          \`${SHA}\`
+          EOF
+          gh release create "v${VERSION}" \
+            --title "v${VERSION}" \
+            --notes-file notes.md \
+            --generate-notes \
+            "$ASSET"
