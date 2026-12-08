@@ -48,3 +48,9 @@ OPENAI_API_URL/OPENAI_MODEL/OPENAI_API_KEY env; legacy settings names map to Str
 Verified: 9+5 unit tests green, clippy clean; generic provider live-tested (single + batch)
 against a mock OpenAI server (Strata server was down at the time; re-run strata_live with
 W3SE_TEST_OPENAI_URL when it is up). Committed 09fb66f8.
+
+Test Connection + /v1 auto-detect (2026-12-08, commit 4d0ce998): normalize_endpoint appends
+/v1 to bare host:port URLs; Settings dialog gains a per-engine "Test Connection" button
+(GET /v1/models, lists served ids, flags a configured model missing from the list, probes
+the values as typed). Verified: 11+5 unit tests, live test_connection vs mock OpenAI server
+(bare host auto-append + missing-model warning), app launches, clippy clean.
