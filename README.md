@@ -33,7 +33,7 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 
 <!-- coderabbit-ai-generated-section:v1:8b15cd57a6adc8cb800cc55f02128d1642d736d246e3c76440b9f72577509dee -->
 
-- **Translation Helper**: Fully local AI translation — the bundled **Strata** engine (`qwen4-35b-a3b`) or **any OpenAI API compatible server** (llama.cpp, Ollama, vLLM, OpenRouter, ...). Batch mode packs strings into chunked requests (~8× faster); placeholders (`{n}`, `%s`), tags and whitespace are preserved. No cloud services, no proprietary engines.
+- **Translation Helper**: Fully local AI translation — the bundled **Strata** engine (`qwen4-35b-a3b`) or **any OpenAI API compatible server** (llama.cpp, Ollama, vLLM, OpenRouter, ...). Batch mode packs strings into chunked requests (~8× faster); placeholders (`{n}`, `%s`), tags and whitespace are preserved. Includes a **Test Connection** probe (lists the endpoint's served models, flags a missing model id) and automatic `/v1` URL detection. No cloud services, no proprietary engines.
 
 <!-- /coderabbit-ai-generated:v1 -->
   - **Log Viewer**: Real-time thread-safe log buffer with severity filtering and log export.
@@ -55,6 +55,26 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 
 ---
 
+## AI Translation — Local & OpenAI-Compatible
+
+Translation runs entirely through OpenAI API compatible chat-completions endpoints:
+
+- **Strata** (default): the bundled local engine at `http://127.0.0.1:8087/v1` serving
+  `qwen4-35b-a3b` — no cloud, no API key. Endpoint/model are overridable in Settings or via
+  `STRATA_URL` / `STRATA_MODEL`.
+- **OpenAI-Compatible**: any other OpenAI API compatible server — llama.cpp, Ollama, vLLM,
+  OpenRouter, ... Configure endpoint, model and an optional API key in Settings (or
+  `OPENAI_API_URL` / `OPENAI_MODEL` / `OPENAI_API_KEY`). A bare `host:port` URL gets `/v1`
+  appended automatically; custom proxy paths are kept as typed.
+- **Test Connection**: one click pings `GET /v1/models`, lists the served model ids and warns
+  if the configured model is not among them.
+- **Chunked batch mode**: strings are packed 24 per request (JSON in, JSON out) instead of
+  one request per string — measured ~8× faster than sequential requests on real game files
+  (34.6 vs 4.4 strings/min, EN→PL on `content0/en.w3strings`), with `{n}`/`%s` placeholders,
+  tags and whitespace preserved.
+
+---
+
 ## Installation & Running
 
 ### Prebuilt Binary (Linux x86_64)
@@ -62,7 +82,7 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 1. Download the latest release tarball from [GitHub Releases](https://github.com/0xra0/Witcher3StringEditor/releases).
 2. Extract the archive:
    ```bash
-   tar -xzf witcher3-string-editor-v2.2.0-linux-x86_64.tar.gz
+   tar -xzf witcher3-string-editor-v2.3.0-linux-x86_64.tar.gz
    ```
 3. Run the executable:
    ```bash

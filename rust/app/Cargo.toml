@@ -1,6 +1,6 @@
 [package]
 name = "witcher3-string-editor"
-version = "2.2.0"
+version = "2.3.0"
 edition = "2024"
 publish = false
 description = "The Witcher 3 String Editor rewritten in Rust with egui"
