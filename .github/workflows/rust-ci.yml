@@ -1,0 +1,46 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Clippy runs with -D warnings, so deny them at compile time too
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build-test-clippy:
+    name: Build, test, clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build workspace
+        run: cargo build --workspace --locked
+
+      - name: Test workspace
+        # The strata_live integration tests are #[ignore]d: they need the local
+        # Strata server and a game install, which CI does not have
+        run: cargo test --workspace --locked
+
+      - name: Clippy
+        run: cargo clippy --workspace --locked --all-targets -- -D warnings
+
+      - name: Check release build
+        # The binary the GitHub releases ship; catch release-only issues early
+        run: cargo build --release --locked -p witcher3-string-editor
