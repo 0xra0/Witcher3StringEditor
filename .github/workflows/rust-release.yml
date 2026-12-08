@@ -48,8 +48,20 @@ jobs:
           fi
 
       - name: Build release binary
-        if: steps.guard.outputs.exists == 'false'
         run: cargo build --release --locked -p witcher3-string-editor
+
+      - name: Smoke-test the built binaries
+        run: |
+          # GUI binary: headless --version proves the binary links and runs,
+          # and stamps the version the release will carry
+          output=$(./target/release/witcher3-string-editor --version)
+          echo "$output"
+          echo "$output" | grep -q "witcher3-string-editor v\?${{ steps.version.outputs.version }}$" || {
+            echo "::error::Binary version does not match rust/app/Cargo.toml"; exit 1;
+          }
+          # CLI harness from the same package: run a real codec/settings command
+          ./target/release/harness settings-default /tmp/smoke-settings.json
+          test -s /tmp/smoke-settings.json && echo "harness settings-default produced output"
 
       - name: Package tar.gz (binary + README + LICENSE)
         if: steps.guard.outputs.exists == 'false'
@@ -60,6 +72,15 @@ jobs:
           tar czf "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz" -C pkg \
             witcher3-string-editor README.md LICENSE
           sha256sum "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz"
+
+      - name: Smoke-test the packaged tarball
+        if: steps.guard.outputs.exists == 'false'
+        run: |
+          # Verify the artifact users will download, not just the build output
+          mkdir extracted
+          tar -xzf "witcher3-string-editor-v${{ steps.version.outputs.version }}-linux-x86_64.tar.gz" -C extracted
+          ./extracted/witcher3-string-editor --version
+          test -f extracted/README.md && test -f extracted/LICENSE && echo "tarball contents complete"
 
       - name: Publish GitHub release
         if: steps.guard.outputs.exists == 'false'

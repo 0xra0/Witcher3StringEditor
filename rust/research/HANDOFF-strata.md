@@ -54,3 +54,8 @@ Test Connection + /v1 auto-detect (2026-12-08, commit 4d0ce998): normalize_endpo
 (GET /v1/models, lists served ids, flags a configured model missing from the list, probes
 the values as typed). Verified: 11+5 unit tests, live test_connection vs mock OpenAI server
 (bare host auto-append + missing-model warning), app launches, clippy clean.
+
+v2.3.0 released (2026-12-08): README AI-translation section + version bump 2.3.0 (17ea4d94),
+Cargo.lock fix caught by CI --locked (0a45869b), rust-release.yml published v2.3.0 end to end
+(first full create-path run), notes enriched. GitHub topics updated (local-llm,
+openai-compatible, translation-service added).

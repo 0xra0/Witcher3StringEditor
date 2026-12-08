@@ -18,6 +18,11 @@ async fn main() -> eframe::Result<()> {
     };
 
     let args: Vec<String> = std::env::args().collect();
+    // Headless smoke check for CI/release pipelines: no display required
+    if args.iter().any(|a| a == "--version") {
+        println!("witcher3-string-editor {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     let initial_file = args.get(1).filter(|s| !s.starts_with("--")).map(std::path::PathBuf::from);
     let dialog_arg = args.iter().position(|a| a == "--dialog").and_then(|idx| args.get(idx + 1)).cloned();
 
