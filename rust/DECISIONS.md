@@ -179,3 +179,22 @@ reference stays reachable in git history without cluttering the tree.
 Consequences: New characterization cases can no longer be recorded against the C# original
 from a fresh clone (the harness is only in history); existing recorded fixtures and replay
 under `rust/` are unaffected. README screenshots still show the original UI.
+
+## ADR-015: Proprietary translation engines removed; generic OpenAI-compatible provider
+Status: accepted (2026-12-08)
+Context: MicrosoftTranslator/GoogleTranslator/YandexTranslator were free web-scraping clients
+against proprietary services (fragile, and the Yandex one never worked); the user wants only
+local/self-hosted engines. Strata and any other OpenAI API compatible server share the same
+`/v1/chat/completions` shape.
+Decision: `TRANSLATOR_NAMES` is now `["Strata", "OpenAI-Compatible"]`. Both resolve through one
+request path: configurable endpoint + model + optional bearer key (`Authorization: Bearer`),
+the same localizer prompts, and the same chunked batch mode (ADR-013). `Strata` keeps its
+defaults (127.0.0.1:8087, qwen4-35b-a3b, no key; env `STRATA_URL`/`STRATA_MODEL`); the generic
+provider is configured in Settings (endpoint, model, optional key stored in the local
+`game-folders.json`, shown as a password field) or via env `OPENAI_API_URL`/`OPENAI_MODEL`/
+`OPENAI_API_KEY`, and errors with a clear "not configured" message until then. Settings files
+carrying a removed provider name are mapped to `Strata` on load; the translate crate returns a
+"was removed" error if asked directly. The Google/Bing/Yandex client code is deleted.
+Consequences: Translation never touches third-party cloud services; a revoked scraping endpoint
+can no longer break the app. The API key sits in plaintext in the user's local prefs file —
+acceptable for a desktop app, never committed (game-folders.json is untracked user data).

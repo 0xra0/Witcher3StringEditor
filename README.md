@@ -33,7 +33,7 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 
 <!-- coderabbit-ai-generated-section:v1:8b15cd57a6adc8cb800cc55f02128d1642d736d246e3c76440b9f72577509dee -->
 
-- **Translation Helper**: Translate one item or a batch in the background with Google or Microsoft, or fully offline with the local **Strata** LLM engine (`qwen4-35b-a3b` via an OpenAI-compatible local server). Batch mode packs strings into chunked requests (~8× faster); placeholders (`{n}`, `%s`), tags and whitespace are preserved. Yandex is currently unavailable.
+- **Translation Helper**: Fully local AI translation — the bundled **Strata** engine (`qwen4-35b-a3b`) or **any OpenAI API compatible server** (llama.cpp, Ollama, vLLM, OpenRouter, ...). Batch mode packs strings into chunked requests (~8× faster); placeholders (`{n}`, `%s`), tags and whitespace are preserved. No cloud services, no proprietary engines.
 
 <!-- /coderabbit-ai-generated:v1 -->
   - **Log Viewer**: Real-time thread-safe log buffer with severity filtering and log export.
@@ -121,7 +121,7 @@ The Rust workspace consists of 9 modular crates:
 | `dictionary-rs` | `rust/dictionary` | Custom `.txt` dictionary parser and Aho-Corasick dynamic replacer |
 | `services-rs` | `rust/services` | Linux XDG AppPaths, SHA-256 BackupService, RecentFiles, LogAccess |
 | `xlsx-rs` | `rust/xlsx` | Excel workbook reader (`calamine`) and styled writer (`rust_xlsxwriter`) |
-| `translate-rs` | `rust/translate` | Asynchronous translation client (Google, Bing, Strata local LLM) |
+| `translate-rs` | `rust/translate` | OpenAI-compatible translation client: Strata local engine + any custom endpoint |
 | `nexus-rs` | `rust/nexus` | NexusMods GraphQL client for automatic update checking |
 | `app` | `rust/app` | Native desktop GUI binary (`witcher3-string-editor`) and CLI `harness` |
 

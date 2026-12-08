@@ -32,6 +32,14 @@ pub struct LocalPrefs {
     pub strata_endpoint: String,
     #[serde(default)]
     pub strata_model: String,
+    /// Generic OpenAI-compatible endpoint (llama.cpp, Ollama, vLLM, OpenRouter, ...)
+    #[serde(default)]
+    pub openai_endpoint: String,
+    #[serde(default)]
+    pub openai_model: String,
+    /// Optional bearer token; stored locally in this file only
+    #[serde(default)]
+    pub openai_api_key: String,
 }
 
 impl Default for LocalPrefs {
@@ -40,12 +48,24 @@ impl Default for LocalPrefs {
             game_folders: DEFAULT_GAME_FOLDERS.iter().map(|s| s.to_string()).collect(),
             strata_endpoint: STRATA_DEFAULT_ENDPOINT.to_string(),
             strata_model: STRATA_DEFAULT_MODEL.to_string(),
+            openai_endpoint: String::new(),
+            openai_model: String::new(),
+            openai_api_key: String::new(),
         }
     }
 }
 
 pub fn prefs_path() -> PathBuf {
     AppPaths::data_directory().join("game-folders.json")
+}
+
+/// Maps translator names removed in ADR-015 to the local default engine
+pub fn normalize_translator(name: &str) -> String {
+    if translate_rs::REMOVED_TRANSLATOR_NAMES.contains(&name) {
+        translate_rs::TRANSLATOR_NAMES[0].to_string() // "Strata"
+    } else {
+        name.to_string()
+    }
 }
 
 /// Loads the side file, seeding the default game folders on first run
@@ -144,9 +164,18 @@ mod tests {
             game_folders: vec!["/tmp/game".into()],
             strata_endpoint: "http://localhost:1234/v1".into(),
             strata_model: "test-model".into(),
+            openai_endpoint: "http://localhost:8080/v1".into(),
+            openai_model: "llama3".into(),
+            openai_api_key: "sk-test".into(),
         };
         let json = serde_json::to_string(&prefs).unwrap();
         assert_eq!(serde_json::from_str::<LocalPrefs>(&json).unwrap(), prefs);
+        // Files written before the OpenAI-Compatible fields existed still parse
+        let legacy = serde_json::from_str::<LocalPrefs>(
+            r#"{"game_folders": [], "strata_endpoint": "http://x/v1", "strata_model": "m"}"#,
+        )
+        .unwrap();
+        assert!(legacy.openai_endpoint.is_empty());
     }
 
     #[test]

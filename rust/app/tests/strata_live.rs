@@ -92,6 +92,34 @@ async fn strata_batch_mode_is_faster_than_sequential() {
 }
 
 #[tokio::test]
+#[ignore = "needs an OpenAI-compatible server"]
+async fn openai_compatible_provider_translates_via_generic_path() {
+    // Proves the generic "OpenAI-Compatible" provider works end to end.
+    // Point it at any OpenAI-compatible endpoint: the local Strata server
+    // (default) or a mock via W3SE_TEST_OPENAI_URL / W3SE_TEST_OPENAI_MODEL.
+    let endpoint = std::env::var("W3SE_TEST_OPENAI_URL")
+        .unwrap_or_else(|_| translate_rs::STRATA_DEFAULT_ENDPOINT.to_string());
+    let model = std::env::var("W3SE_TEST_OPENAI_MODEL")
+        .unwrap_or_else(|_| translate_rs::STRATA_DEFAULT_MODEL.to_string());
+    let client = TranslationClient::default().with_openai(&endpoint, &model, "");
+    let text = "The witcher took the contract and rode into the forest.";
+    let translated = client
+        .translate("OpenAI-Compatible", text, "en", "pl")
+        .await
+        .expect("generic OpenAI-Compatible translation");
+    println!("{text:?} -> {translated:?}");
+    assert!(!translated.trim().is_empty());
+    // And the chunked batch path on the generic provider
+    let results = client
+        .translate_batch("OpenAI-Compatible", &["Hello.", "Goodbye."], "en", "pl")
+        .await;
+    for r in &results {
+        println!("batch -> {r:?}");
+        assert!(r.is_ok());
+    }
+}
+
+#[tokio::test]
 #[ignore = "needs the local Strata server and the game install"]
 async fn strata_preserves_placeholders() {
     let client = TranslationClient::default();

@@ -35,3 +35,8 @@ Chunk cap raised to 24 strings / 12000 chars (2026-12-08, no second server: RAM 
 - Live re-measure: 50 real content0 strings en->pl in 86.7s = 34.6 strings/min.
   Progression: sequential 4.4 -> 8-string chunks 18.4 -> 24-string chunks 34.6 strings/min (~8x).
 - Long dialogue strings translate cleanly at the bigger chunk size; 10 unit + 4 live tests green.
+
+Repo state (2026-12-08): C# codebase removed (ADR-014, tag pre-csharp-removal), Rust-only
+tracking; .gitignore/.gitattributes trimmed; Cargo.lock tracked; CI workflow (rust-ci.yml)
+green; manual release workflow (rust-release.yml) added — version from rust/app/Cargo.toml,
+skips if the tag exists (guard-path verified green; create-path untested until next bump).

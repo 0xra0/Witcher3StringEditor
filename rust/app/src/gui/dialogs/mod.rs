@@ -346,23 +346,52 @@ pub fn show_settings_dialog(
 
             ui.add_space(6.0);
 
-            // Strata local engine (endpoint/model live in game-folders.json)
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Strata Endpoint:").strong());
-                ui.add(
-                    egui::TextEdit::singleline(&mut local_prefs.strata_endpoint)
-                        .hint_text("http://127.0.0.1:8087/v1")
-                        .desired_width(240.0),
-                );
-            });
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Strata Model:").strong());
-                ui.add(
-                    egui::TextEdit::singleline(&mut local_prefs.strata_model)
-                        .hint_text("qwen4-35b-a3b")
-                        .desired_width(240.0),
-                );
-            });
+            // Engine connection settings (endpoint/model/key live in game-folders.json)
+            if settings.translator == "Strata" {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Strata Endpoint:").strong());
+                    ui.add(
+                        egui::TextEdit::singleline(&mut local_prefs.strata_endpoint)
+                            .hint_text("http://127.0.0.1:8087/v1")
+                            .desired_width(240.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Strata Model:").strong());
+                    ui.add(
+                        egui::TextEdit::singleline(&mut local_prefs.strata_model)
+                            .hint_text("qwen4-35b-a3b")
+                            .desired_width(240.0),
+                    );
+                });
+            } else {
+                ui.label(RichText::new("Any OpenAI API compatible server (llama.cpp, Ollama, vLLM, ...)").weak());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("API Endpoint:").strong());
+                    ui.add(
+                        egui::TextEdit::singleline(&mut local_prefs.openai_endpoint)
+                            .hint_text("http://127.0.0.1:8080/v1")
+                            .desired_width(240.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("API Model:").strong());
+                    ui.add(
+                        egui::TextEdit::singleline(&mut local_prefs.openai_model)
+                            .hint_text("model id served by the endpoint")
+                            .desired_width(240.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("API Key:").strong());
+                    ui.add(
+                        egui::TextEdit::singleline(&mut local_prefs.openai_api_key)
+                            .password(true)
+                            .hint_text("optional; stored locally only")
+                            .desired_width(240.0),
+                    );
+                });
+            }
 
             ui.add_space(6.0);
 

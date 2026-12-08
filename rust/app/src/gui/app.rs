@@ -69,12 +69,19 @@ impl Witcher3StringEditorApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         configure_fonts(&cc.egui_ctx);
 
-        let settings = SettingsPersistenceService::load();
+        let mut settings = SettingsPersistenceService::load();
+        // Proprietary translators were removed (ADR-015); map legacy settings to Strata
+        settings.translator = local_prefs::normalize_translator(&settings.translator);
         let log_service = LogAccessService::default();
         let dict_manager = DictionaryManager::new(AppPaths::dictionary_directory());
         let local_prefs = local_prefs::load();
-        let translation_client =
-            TranslationClient::default().with_strata(&local_prefs.strata_endpoint, &local_prefs.strata_model);
+        let translation_client = TranslationClient::default()
+            .with_strata(&local_prefs.strata_endpoint, &local_prefs.strata_model)
+            .with_openai(
+                &local_prefs.openai_endpoint,
+                &local_prefs.openai_model,
+                &local_prefs.openai_api_key,
+            );
 
         let initial_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let save_state = SaveDialogState::new(&settings, &initial_dir);
@@ -591,7 +598,12 @@ impl eframe::App for Witcher3StringEditorApp {
             self.translation_client = self
                 .translation_client
                 .clone()
-                .with_strata(&self.local_prefs.strata_endpoint, &self.local_prefs.strata_model);
+                .with_strata(&self.local_prefs.strata_endpoint, &self.local_prefs.strata_model)
+                .with_openai(
+                    &self.local_prefs.openai_endpoint,
+                    &self.local_prefs.openai_model,
+                    &self.local_prefs.openai_api_key,
+                );
         }
 
         if self.show_game
