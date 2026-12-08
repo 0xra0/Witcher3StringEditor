@@ -17,6 +17,7 @@ use translate_rs::TranslationClient;
 use w3codec_rs::port::{self as codec, W3StringItem};
 
 use super::dialogs::*;
+use crate::local_prefs::{self, LocalPrefs};
 
 pub struct Witcher3StringEditorApp {
     pub settings: Settings,
@@ -37,6 +38,11 @@ pub struct Witcher3StringEditorApp {
     pub dict_manager: DictionaryManager,
     pub translation_client: TranslationClient,
     pub update_available: Option<String>,
+
+    // Local prefs (game folders + Strata engine, side file, not settings.json)
+    pub local_prefs: LocalPrefs,
+    pub show_game: bool,
+    pub game_files: Vec<PathBuf>,
 
     // Dialog states
     pub show_save: bool,
@@ -66,7 +72,9 @@ impl Witcher3StringEditorApp {
         let settings = SettingsPersistenceService::load();
         let log_service = LogAccessService::default();
         let dict_manager = DictionaryManager::new(AppPaths::dictionary_directory());
-        let translation_client = TranslationClient::default();
+        let local_prefs = local_prefs::load();
+        let translation_client =
+            TranslationClient::default().with_strata(&local_prefs.strata_endpoint, &local_prefs.strata_model);
 
         let initial_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let save_state = SaveDialogState::new(&settings, &initial_dir);
@@ -101,6 +109,10 @@ impl Witcher3StringEditorApp {
             dict_manager,
             translation_client,
             update_available: None,
+
+            local_prefs,
+            show_game: false,
+            game_files: Vec::new(),
 
             show_save: false,
             save_state,
@@ -305,6 +317,11 @@ impl eframe::App for Witcher3StringEditorApp {
 
                 if ui.button("🕒 Recent").clicked() {
                     self.show_recent = true;
+                }
+
+                if ui.button("🎮 Game Strings").clicked() {
+                    self.game_files = self.local_prefs.scan_w3strings();
+                    self.show_game = true;
                 }
 
                 let has_items = !self.items.is_empty();
@@ -569,7 +586,23 @@ impl eframe::App for Witcher3StringEditorApp {
                 &mut self.settings,
                 &mut self.dark_mode,
                 &mut self.show_settings,
+                &mut self.local_prefs,
             );
+            self.translation_client = self
+                .translation_client
+                .clone()
+                .with_strata(&self.local_prefs.strata_endpoint, &self.local_prefs.strata_model);
+        }
+
+        if self.show_game
+            && let Some(path) = show_game_strings_dialog(
+                ctx,
+                &self.game_files,
+                &self.local_prefs.game_folders,
+                &mut self.show_game,
+            )
+        {
+            self.request_open(&path);
         }
 
         if self.show_backup {

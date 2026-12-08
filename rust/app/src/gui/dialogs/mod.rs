@@ -7,8 +7,10 @@ use egui::{Color32, RichText, Window};
 use locales_rs as locales;
 use services_rs::{AppPaths, BackupItem, BackupService, LogAccessService, RecentFilesService, ShellOpenService};
 use settings_rs::port::{FileType, PayloadEncoding, Settings};
-use translate_rs::TranslationClient;
+use translate_rs::{TRANSLATOR_NAMES, TranslationClient};
 use w3codec_rs::port::{self as codec, W3StringItem};
+
+use crate::local_prefs::LocalPrefs;
 
 // ---------------------------------------------------------------------------
 // Save Dialog
@@ -237,6 +239,7 @@ pub fn show_settings_dialog(
     settings: &mut Settings,
     dark_mode: &mut bool,
     open: &mut bool,
+    local_prefs: &mut LocalPrefs,
 ) {
     let mut is_open = *open;
     let mut close = false;
@@ -335,10 +338,61 @@ pub fn show_settings_dialog(
                 egui::ComboBox::from_id_salt("translator_combo")
                     .selected_text(&settings.translator)
                     .show_ui(ui, |ui| {
-                        for &name in translate_rs::TRANSLATOR_NAMES {
+                        for &name in TRANSLATOR_NAMES {
                             ui.selectable_value(&mut settings.translator, name.to_string(), name);
                         }
                     });
+            });
+
+            ui.add_space(6.0);
+
+            // Strata local engine (endpoint/model live in game-folders.json)
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Strata Endpoint:").strong());
+                ui.add(
+                    egui::TextEdit::singleline(&mut local_prefs.strata_endpoint)
+                        .hint_text("http://127.0.0.1:8087/v1")
+                        .desired_width(240.0),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Strata Model:").strong());
+                ui.add(
+                    egui::TextEdit::singleline(&mut local_prefs.strata_model)
+                        .hint_text("qwen4-35b-a3b")
+                        .desired_width(240.0),
+                );
+            });
+
+            ui.add_space(6.0);
+
+            // Game folders scanned for .w3strings files
+            ui.label(RichText::new("Game Folders (.w3strings):").strong());
+            let mut remove_folder: Option<usize> = None;
+            egui::ScrollArea::vertical()
+                .max_height(90.0)
+                .show(ui, |ui| {
+                    for (idx, folder) in local_prefs.game_folders.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.add(egui::TextEdit::singleline(folder).desired_width(360.0));
+                            if ui.small_button("✖").clicked() {
+                                remove_folder = Some(idx);
+                            }
+                        });
+                    }
+                });
+            if let Some(idx) = remove_folder {
+                local_prefs.game_folders.remove(idx);
+            }
+            ui.horizontal(|ui| {
+                if ui.button("➕ Add Folder").clicked()
+                    && let Some(path) = rfd::FileDialog::new().pick_folder()
+                {
+                    local_prefs.game_folders.push(path.to_string_lossy().to_string());
+                }
+                if ui.button("Reset Defaults").clicked() {
+                    *local_prefs = LocalPrefs::default();
+                }
             });
 
             ui.add_space(6.0);
@@ -367,6 +421,7 @@ pub fn show_settings_dialog(
             ui.horizontal(|ui| {
                 if ui.button("Save & Close").clicked() {
                     let _ = services_rs::SettingsPersistenceService::save(settings);
+                    let _ = local_prefs.save(); // side file: game folders + Strata
                     close = true;
                 }
             });
@@ -509,6 +564,66 @@ pub fn show_backup_dialog(
             });
         });
     *open = is_open;
+}
+
+// ---------------------------------------------------------------------------
+// Game Strings Dialog — pick a .w3strings file from a configured game folder
+// ---------------------------------------------------------------------------
+
+pub fn show_game_strings_dialog(
+    ctx: &egui::Context,
+    files: &[PathBuf],
+    folders: &[String],
+    open: &mut bool,
+) -> Option<PathBuf> {
+    let mut picked: Option<PathBuf> = None;
+    let mut is_open = *open;
+    Window::new("Game Strings Files")
+        .open(&mut is_open)
+        .default_width(700.0)
+        .default_height(480.0)
+        .show(ctx, |ui| {
+            if folders.is_empty() {
+                ui.label("No game folders configured. Add some in Settings.");
+                return;
+            }
+            if files.is_empty() {
+                ui.label(format!(
+                    "No .w3strings files found under:\n{}",
+                    folders.join("\n")
+                ));
+                return;
+            }
+            ui.label(format!(
+                "{} files found under {} folder(s). Click one to open it.",
+                files.len(),
+                folders.len()
+            ));
+            ui.separator();
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                for path in files {
+                    let file_name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let parent = path
+                        .parent()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    if ui
+                        .selectable_label(false, format!("📄 {file_name}   —   {parent}"))
+                        .clicked()
+                    {
+                        picked = Some(path.clone());
+                    }
+                }
+            });
+        });
+    if picked.is_some() {
+        is_open = false;
+    }
+    *open = is_open;
+    picked
 }
 
 // ---------------------------------------------------------------------------
@@ -882,22 +997,31 @@ impl TranslateDialogState {
         let (send, result) = std::sync::mpsc::channel();
         let task = tokio::spawn(async move {
             let result = if batch {
-                let mut translations = Vec::new();
-                let mut error = None;
-                for (index, item) in snapshot.iter().enumerate() {
-                    if item.text.trim().is_empty() {
-                        continue;
-                    }
-                    match client.translate(&provider, &item.text, &source, &target).await {
-                        Ok(text) => translations.push((index, text)),
-                        Err(err) => {
-                            error = Some(err);
-                            break;
-                        }
+            // Non-blank strings go through the provider's batch path (Strata
+            // packs them into chunked requests; online providers stay per-item)
+            let payload: Vec<(usize, String)> = snapshot
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| !item.text.trim().is_empty())
+                .map(|(index, item)| (index, item.text.clone()))
+                .collect();
+            let texts: Vec<&str> = payload.iter().map(|(_, text)| text.as_str()).collect();
+            let results = client
+                .translate_batch(&provider, &texts, &source, &target)
+                .await;
+            let mut translations = Vec::new();
+            let mut error = None;
+            for ((index, _), result) in payload.into_iter().zip(results) {
+                match result {
+                    Ok(text) => translations.push((index, text)),
+                    Err(err) => {
+                        error = Some(err);
+                        break;
                     }
                 }
-                TranslationResult::Batch(snapshot, translations, error)
-            } else {
+            }
+            TranslationResult::Batch(snapshot, translations, error)
+        } else {
                 let item = snapshot.into_iter().next().expect("single item snapshot");
                 let result = client.translate(&provider, &item.text, &source, &target).await;
                 TranslationResult::Single(index, item, result)

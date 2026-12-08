@@ -22,9 +22,10 @@ gate/replay results. Never take a claimed unit.
 | `dictionary` (.txt dictionaries, Aho-Corasick replacer) | Dictionary/ | 1 | done (dictionary crate, dynamic replacer + manager) |
 | `services` (backup, recent files, log access, shell open) | Services/ | 1 | done (services crate, XDG paths, SHA-256 backup, MRU) |
 | `xlsx` (calamine read, rust_xlsxwriter write) | Serializers/ExcelSerializer.cs | 2 | done (xlsx crate, styled headers & freeze panes) |
-| `translate` (Microsoft/Google/Yandex reqwest clients) | via GTranslate | 2 | done (translate crate, async Google/Bing/Yandex endpoints) |
+| `translate` (Microsoft/Google/Yandex/Strata clients) | via GTranslate | 2 | done (translate crate, async Google/Bing/Yandex endpoints; Strata local LLM engine per ADR-011, chunked batch per ADR-013: 4.2x on real strings) |
 | `nexus` (update check, ZeroQL GraphQL) | Services/CheckUpdate*, NexusIntegration/ | 2 | done (nexus crate, NexusMods GraphQL update checker) |
 | `app` (egui: main grid, search/pagination, dialogs, locales wiring, drag-drop, theme) | Witcher3StringEditor/ | 3 | done (witcher3-string-editor binary, pure egui/eframe GUI) |
+| `local-prefs` (game folders + Strata endpoint/model, game-strings picker) | new feature | 4 | done (ADR-011/ADR-012, side file `game-folders.json`, "Game Strings" toolbar button) |
 
 ## Out of scope (ADR-003, ADR-005)
 
@@ -34,6 +35,8 @@ Windows/macOS targets.
 ## Open questions
 
 - Real game `.w3strings` files as additional fixtures: user may supply a path later (ADR-008).
+  2026-12-08: game installs configured in `game-folders.json` (ADR-012); loading one of them
+  through the GUI is the natural next fixture source.
 
 ## Session rules
 

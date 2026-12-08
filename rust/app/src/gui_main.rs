@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod gui;
+mod local_prefs;
 
 use eframe::egui;
 use gui::app::Witcher3StringEditorApp;

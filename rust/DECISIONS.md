@@ -115,3 +115,51 @@ Decision: Waves per `MAP.md`. Checkpoint with the user after each wave: units do
 replay results, fallback rate. Wave 0 (contracts types, w3strings codec, hash) must reach 100%
 replay before wave 1 starts.
 Consequences: none.
+
+## ADR-011: Strata local translation engine
+Status: accepted (2026-12-08)
+Context: The user runs a local Strata LLM server (OpenAI-compatible `/v1/chat/completions`,
+no API key) at `http://127.0.0.1:8087/v1` serving `qwen4-35b-a3b`
+(`/mnt/ssd/Strata`, started via `/mnt/ssd/Strata/run-strata-qwen4.sh`). The translate crate
+only had online providers (Google, Microsoft, Yandex stub).
+Decision: Add `Strata` as a fourth provider in `translate-rs`: one string per chat-completions
+request, temperature 0.1, a localizer system prompt preserving placeholders/tags/whitespace,
+response read from `choices[0].message.content` (surrounding quotes stripped). Endpoint/model
+default to `http://127.0.0.1:8087/v1` / `qwen4-35b-a3b`, overridable by `STRATA_URL`/`STRATA_MODEL`
+env and per app via local prefs. Strata calls get a 180 s timeout (the 10 s online-provider
+budget is too tight for a local LLM).
+Consequences: No new dependency; provider is selectable in Settings like the others; batch
+translation stays sequential, which suits the server's one-sequence-at-a-time design.
+
+## ADR-012: Game folders in a side file, not settings.json
+Status: accepted (2026-12-08)
+Context: The user wants the app to open `.w3strings` straight from the game installs
+(`/mnt/ssd/Games/The Witcher 3 Wild Hunt Remastered`, `/mnt/sata/Games/The Witcher 3 REDkit`).
+Adding fields to settings.json would break its byte-exact round trip (ADR-002).
+Decision: New `game-folders.json` next to settings.json (XDG data dir), written/read by
+`rust/app/src/local_prefs.rs`. It holds `game_folders`, `strata_endpoint`, `strata_model`
+and is seeded with the two default folders on first run. The toolbar gains a
+"Game Strings" button that scans the folders (depth 8, skip dot-dirs, cap 2000 files)
+and lists the `.w3strings` files to open with one click.
+Consequences: settings.json stays byte-exact; machine-specific paths stay out of the
+ported settings format.
+
+## ADR-013: Strata chunked batch mode
+Status: accepted (2026-12-08)
+Context: Sequential per-string Strata requests measured ~4.4 strings/min on the real
+`content0/en.w3strings` (the server serves one sequence at a time, ~14 s per string);
+batch-translating a full file this way is impractical.
+Decision: `TranslationClient::translate_batch` packs non-blank strings into chunked
+chat requests (max 8 strings / 4000 chars per chunk, one over-long string gets its own
+chunk): the strings go in as a JSON array, the model must answer
+`{"translations": [...]}` in the same order; the parser strips code fences, and a short
+answer fails only the missing slots. Blank strings pass through untouched. Online
+providers keep the sequential per-item path. GUI batch mode now goes through
+`translate_batch`. Measured on the same 10 strings: 32.7 s (~18.4 strings/min), a 4.2x
+speedup, with placeholder preservation intact.
+Consequences: One malformed chunk fails only its own strings; order is guaranteed by
+index mapping, not by trusting the model.
+Amendment (2026-12-08, same session): chunk cap raised to 24 strings / 12000 chars
+(user ruled out a second server: the machine is at 64% RAM, so throughput must come
+from bigger chunks on the one sequence). Live re-measure on 50 real strings:
+86.7 s = 34.6 strings/min (sequential 4.4, 8-string chunks 18.4) — ~8x sequential.
