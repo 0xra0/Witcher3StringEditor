@@ -33,7 +33,7 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 
 <!-- coderabbit-ai-generated-section:v1:8b15cd57a6adc8cb800cc55f02128d1642d736d246e3c76440b9f72577509dee -->
 
-- **Translation Helper**: Translate one item or a batch in the background with Google or Microsoft. The app reports provider failures without sending text to another provider. Yandex is currently unavailable.
+- **Translation Helper**: Translate one item or a batch in the background with Google or Microsoft, or fully offline with the local **Strata** LLM engine (`qwen4-35b-a3b` via an OpenAI-compatible local server). Batch mode packs strings into chunked requests (~8× faster); placeholders (`{n}`, `%s`), tags and whitespace are preserved. Yandex is currently unavailable.
 
 <!-- /coderabbit-ai-generated:v1 -->
   - **Log Viewer**: Real-time thread-safe log buffer with severity filtering and log export.
@@ -62,7 +62,7 @@ Originally built in C# (.NET/WPF), this project has been rewritten into **100% p
 1. Download the latest release tarball from [GitHub Releases](https://github.com/0xra0/Witcher3StringEditor/releases).
 2. Extract the archive:
    ```bash
-   tar -xzf witcher3-string-editor-v2.1.0-linux-x86_64.tar.gz
+   tar -xzf witcher3-string-editor-v2.2.0-linux-x86_64.tar.gz
    ```
 3. Run the executable:
    ```bash
@@ -121,11 +121,12 @@ The Rust workspace consists of 9 modular crates:
 | `dictionary-rs` | `rust/dictionary` | Custom `.txt` dictionary parser and Aho-Corasick dynamic replacer |
 | `services-rs` | `rust/services` | Linux XDG AppPaths, SHA-256 BackupService, RecentFiles, LogAccess |
 | `xlsx-rs` | `rust/xlsx` | Excel workbook reader (`calamine`) and styled writer (`rust_xlsxwriter`) |
-| `translate-rs` | `rust/translate` | Asynchronous translation client (Google, Bing, Yandex) |
+| `translate-rs` | `rust/translate` | Asynchronous translation client (Google, Bing, Strata local LLM) |
 | `nexus-rs` | `rust/nexus` | NexusMods GraphQL client for automatic update checking |
 | `app` | `rust/app` | Native desktop GUI binary (`witcher3-string-editor`) and CLI `harness` |
 
-*Note: The original C# WPF codebase is retained in the root repository for reference and historical parity testing.*
+*The original C# WPF codebase has been removed from the tree; it remains reachable in git
+history (see the `pre-csharp-removal` tag) for historical parity reference.*
 
 ---
 

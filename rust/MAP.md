@@ -32,6 +32,10 @@ gate/replay results. Never take a claimed unit.
 `Cluster/` + SharedRecords (Raft), `FileAssociationService`, `PlayGameService` (witcher3.exe),
 Windows/macOS targets.
 
+2026-12-08 (ADR-014): the C# reference tree (incl. `tools/harness`) has been removed from the
+repository — it is reachable in git history via the `pre-csharp-removal` tag. Source paths in
+this table are historical pointers.
+
 ## Open questions
 
 - Real game `.w3strings` files as additional fixtures: user may supply a path later (ADR-008).

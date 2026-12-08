@@ -163,3 +163,19 @@ Amendment (2026-12-08, same session): chunk cap raised to 24 strings / 12000 cha
 (user ruled out a second server: the machine is at 64% RAM, so throughput must come
 from bigger chunks on the one sequence). Live re-measure on 50 real strings:
 86.7 s = 34.6 strings/min (sequential 4.4, 8-string chunks 18.4) — ~8x sequential.
+
+## ADR-014: C# reference removed from the repository
+Status: accepted (2026-12-08)
+Context: The port is complete (all waves done, 219/219 replay) and the user asked to track
+only the Rust project on GitHub. The C# tree (Witcher3StringEditor* project folders,
+`.slnx`, `Directory.Build.props`, `version.json`, the C# recording harness under
+`tools/harness` and the Windows `publish-to-nexus.yml` workflow) was the characterization
+reference per ADR-001/ADR-008.
+Decision: Remove all C# sources, project files and the C#-only workflow from the tree.
+Keep: `rust/`, `assets/` (README screenshots), root `Cargo.toml` workspace, README, LICENSE.
+`version.json` goes with the C# build; the release version source of truth is now
+`rust/app/Cargo.toml` (2.2.0). The pre-removal state is tagged `pre-csharp-removal` so the
+reference stays reachable in git history without cluttering the tree.
+Consequences: New characterization cases can no longer be recorded against the C# original
+from a fresh clone (the harness is only in history); existing recorded fixtures and replay
+under `rust/` are unaffected. README screenshots still show the original UI.
